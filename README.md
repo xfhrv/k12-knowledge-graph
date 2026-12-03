@@ -58,22 +58,17 @@ DSH 是开发代理，不提供静态托管；可以让它在自己的工作区�
 
 ### 方式二：WorkBuddy
 
-WorkBuddy 支持把本地 HTML 目录「轻量发布」成在线链接，也支持把单端口 HTTP 服务「发布为应用」。
+WorkBuddy 支持把单端口 HTTP 服务「发布为应用」，多文件和数据目录都能一起带上。
 
-1. 先构建：
+1. 先构建并启动预览服务：
 
    ```bash
    node build-public.mjs
-   ```
-
-2. 打开 WorkBuddy，选择 **轻量发布 / 发布为网站**，目录选择 `public/`（里面必须有 `index.html`），发布后会得到在线链接。
-3. 如果使用 **发布为应用**，在项目里启动单端口服务：
-
-   ```bash
    node serve-public.mjs
    ```
 
-   然后把 `http://127.0.0.1:8080` 作为应用地址发布。
+2. 在 WorkBuddy 里选择 **发布为应用**，项目类型选「单端口 HTTP 服务 / 静态网站」，地址填 `http://127.0.0.1:8080`，按向导发布。
+3. 如果 WorkBuddy 的「轻量发布」支持上传整个目录，也可以直接选 `public/`；如果只支持单个 HTML 文件，请用上面的「发布为应用」。
 
 参考：WorkBuddy [轻量发布](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Library/Lightweight-Publish)、[网站应用发布](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/App-Publishing/Web-App)。
 
