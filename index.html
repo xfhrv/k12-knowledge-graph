@@ -16,7 +16,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png" sizes="192x192">
-<link rel="stylesheet" href="assets/app.css?v=mx6tvx77">
+<link rel="stylesheet" href="assets/app.css?v=mx6xn208">
 </head>
 <body>
 
@@ -69,6 +69,9 @@
       <a href="#/graph" data-nav="graph">图谱</a>
     </nav>
     <div class="top-right">
+      <button class="icon-btn" id="btn-sync" title="跨设备同步" aria-label="跨设备同步">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.2 9 4.5 4.5 0 0 0 7 18Z"/></svg>
+      </button>
       <button class="icon-btn" id="btn-about" title="关于" aria-label="关于">i</button>
     </div>
   </header>
@@ -102,9 +105,20 @@
   </article>
 </div>
 
+<!-- 跨设备同步 -->
+<div id="sync" class="sheet" hidden>
+  <div class="sheet-mask" data-close-sync></div>
+  <article class="sheet-card narrow" role="dialog" aria-modal="true" aria-labelledby="sync-title">
+    <header class="sheet-head">
+      <div><div class="kicker">跨设备</div><h2 id="sync-title">同步码</h2></div>
+      <button class="icon-btn round" data-close-sync aria-label="关闭">✕</button>
+    </header>
+    <div id="sync-body" class="sheet-body"></div>
+  </article>
+</div>
+
 <!-- 关于 -->
-<div id="about" class="sheet" hidden>
-  <div class="sheet-mask" data-close></div>
+<div id="about" class="sheet" hidden>  <div class="sheet-mask" data-close></div>
   <article class="sheet-card narrow" role="dialog" aria-modal="true">
     <header class="sheet-head">
       <div><div class="kicker">关于</div><h2>关于本站</h2></div>
@@ -161,6 +175,6 @@
 <div id="skill-undo" class="skill-undo" hidden></div>
 <div id="toast" class="toast" hidden></div>
 <noscript><p style="padding:40px;font-family:sans-serif">需要开启 JavaScript 才能使用。</p></noscript>
-<script src="assets/app.js?v=mx6tvx77" defer></script>
+<script src="assets/app.js?v=mx6xn208" defer></script>
 </body>
 </html>
