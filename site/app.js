@@ -955,7 +955,8 @@
   }
 
   /* ---------------- 技能树 ---------------- */
-  const SKILL_LS = 'kg.skill.v1';
+  const SKILL_LS = PUBLIC ? 'kg.public.skill.v1' : 'kg.skill.v1';
+  const SKILL_IDB = PUBLIC ? 'public-progress' : 'progress';
   const SKILL_GATE = 0.25;
   const SKILL_MAX_COL = 13;
   const SKILL_COL_W = 212;
@@ -1201,7 +1202,7 @@
 
   async function skillLoadProgressFromIDB() {
     try {
-      const d = await idbGet('progress');
+      const d = await idbGet(SKILL_IDB);
       if (!d) return;
       let current = null;
       try { current = JSON.parse(local.get(SKILL_LS) || 'null'); } catch { current = null; }
@@ -1313,7 +1314,7 @@
         skillApplyProgress(next);
         SKILL.lastData = next;
         local.set(SKILL_LS, JSON.stringify(next));
-        idbSet('progress', next);
+        idbSet(SKILL_IDB, next);
         if (visible) renderSkillView();
         skillSetSync('synced');
         if (visible) toast('已同步服务器上的进度');
@@ -1368,7 +1369,7 @@
     if (sync || !SKILL.savedAt) SKILL.savedAt = data.updatedAt;
     const ok = local.set(SKILL_LS, JSON.stringify(data));
     if (!ok) SKILL.storageOK = false;
-    idbSet('progress', data);
+    idbSet(SKILL_IDB, data);
     if (sync) skillRemotePushSoon();
     skillUpdateSaveNote();
   }
