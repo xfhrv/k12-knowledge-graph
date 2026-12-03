@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>知识图谱 K12 · 开源版</title>
+<meta name="robots" content="index,follow">
+<meta name="kg-public" content="1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'">
+<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101514" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="知识图谱">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="stylesheet" href="assets/app.css?v=mx6tvx77">
+</head>
+<body>
+
+<!-- 解锁 -->
+<section id="lock" class="lock" hidden>
+  <div class="lock-card">
+    <div class="lock-mark" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="64" height="64">
+        <g fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M32 18 18 34M32 18l14 16M18 34l14 12 14-12M32 46v8"/>
+        </g>
+        <g fill="currentColor">
+          <circle cx="32" cy="16" r="5"/><circle cx="16" cy="35" r="4"/>
+          <circle cx="48" cy="35" r="4"/><circle cx="32" cy="47" r="4"/>
+        </g>
+      </svg>
+    </div>
+    <h1>中小学知识图谱</h1>
+    <p class="lock-sub">11 学科 · 4,234 个知识点 · 公开数据</p>
+    <form id="lock-form" autocomplete="off">
+      <label class="field">
+        <span>访问口令</span>
+        <input id="lock-pwd" type="password" inputmode="text" autocapitalize="characters"
+               autocomplete="current-password" spellcheck="false" placeholder="例如 7KXQ-M3PD-9RTW">
+      </label>
+      <label class="remember"><input id="lock-remember" type="checkbox" checked> 在这台设备上记住</label>
+      <button class="btn primary block" id="lock-go" type="submit">进入</button>
+      <p id="lock-error" class="err" role="alert"></p>
+    </form>
+    <p class="lock-foot">公开数据 · 无需口令</p>
+  </div>
+</section>
+
+<!-- 加载 -->
+<section id="loading" class="loading" hidden>
+  <div class="spinner" aria-hidden="true"></div>
+  <p id="loading-text">正在解密数据…</p>
+</section>
+
+<!-- 主应用 -->
+<div id="app" class="app" hidden>
+  <header class="top">
+    <a class="brand" href="#/skill" aria-label="技能树">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-text">知识图谱<em>K12</em></span>
+    </a>
+    <nav class="tabs" id="tabs">
+      <a href="#/skill" data-nav="skill">技能树</a>
+      <a href="#/browse" data-nav="browse">浏览</a>
+      <a href="#/graph" data-nav="graph">图谱</a>
+    </nav>
+    <div class="top-right">
+      <button class="icon-btn" id="btn-about" title="关于" aria-label="关于">i</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="view-home" class="view" hidden></section>
+    <section id="view-browse" class="view" hidden></section>
+    <section id="view-graph" class="view" hidden></section>
+    <section id="view-skill" class="view skill" hidden></section>
+  </main>
+
+  <nav class="tabbar" aria-label="主导航">
+    <a href="#/skill" data-nav="skill"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-7M12 14 6 9m6 5 6-5M6 9V4m12 5V4"/><circle cx="6" cy="4" r="1.8"/><circle cx="18" cy="4" r="1.8"/><circle cx="12" cy="21" r="1.8"/></svg></i><span>技能树</span></a>
+    <a href="#/browse" data-nav="browse"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></i><span>浏览</span></a>
+    <a href="#/graph" data-nav="graph"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="5" r="2.4"/><circle cx="5.5" cy="18" r="2.4"/><circle cx="18.5" cy="18" r="2.4"/><path d="M10.6 7.1 6.6 15.9M13.4 7.1l4 8.8M7.9 18h8.2"/></svg></i><span>图谱</span></a>
+  </nav>
+</div>
+
+<!-- 详情 -->
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-mask" data-close></div>
+  <article class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <header class="sheet-head">
+      <div>
+        <div id="sheet-kicker" class="kicker"></div>
+        <h2 id="sheet-title">知识点</h2>
+      </div>
+      <button class="icon-btn round" data-close aria-label="关闭">✕</button>
+    </header>
+    <div id="sheet-body" class="sheet-body"></div>
+  </article>
+</div>
+
+<!-- 关于 -->
+<div id="about" class="sheet" hidden>
+  <div class="sheet-mask" data-close></div>
+  <article class="sheet-card narrow" role="dialog" aria-modal="true">
+    <header class="sheet-head">
+      <div><div class="kicker">关于</div><h2>关于本站</h2></div>
+      <button class="icon-btn round" data-close aria-label="关闭">✕</button>
+    </header>
+    <div class="sheet-body about-body">
+      <p><b>中小学 11 学科知识图谱</b>：4,234 个知识点、6,671 条先修关系、17,104 道题；对齐国家课程标准与人教版 / 统编版教材，含沪教版等版本映射。</p>
+      <h3>怎么用</h3>
+      <ul>
+        <li><b>技能树</b>：先选学科和年级。点卡片点亮知识点；先修没完成的卡片会锁住。完成本年级 25% 自动解锁下一年级。</li>
+        <li><b>浏览</b>：按关键词、学科、年级筛选，点开知识点看详情和题库。</li>
+        <li><b>图谱</b>：查看知识点之间的先修关系，点节点继续展开。</li>
+        <li><b>进度</b>：技能树右上角「进度」可以看统计、导出/导入进度码、清空进度。</li>
+      </ul>
+      <p>技能树进度会加密同步到服务器，换设备打开同一链接即可继续；也可以在「进度」里导出进度码手动迁移。</p>
+      <p>数据来自开源项目 <a href="https://github.com/xiaoyang111222/cn-math-taxonomy" target="_blank" rel="noopener">cn-math-taxonomy</a>（作者 肖杨），许可 <b>CC BY-NC 4.0</b>，仅限非商业使用并保留署名。本页为私有访问版本。</p>
+      <dl class="kv">
+        <dt>数据构建</dt><dd id="about-built">—</dd>
+        <dt>访问方式</dt><dd>口令 / 私钥链接 · 数据仅在浏览器本地解密</dd>
+        <dt>本机</dt><dd><button class="link-btn" id="btn-forget">清除本机密钥并退出</button></dd>
+      </dl>
+      <p class="fine">建议在 iPad / iPhone 上用 Safari「分享 → 添加到主屏幕」，获得全屏应用体验。</p>
+    </div>
+  </article>
+</div>
+
+<!-- 技能树 · 节点详情 -->
+<div id="skill-sheet" class="sheet" hidden>
+  <div class="sheet-mask" data-close-skill></div>
+  <article class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="skill-title">
+    <header class="sheet-head">
+      <div>
+        <div id="skill-kicker" class="kicker"></div>
+        <h2 id="skill-title">知识点</h2>
+      </div>
+      <button class="icon-btn round" data-close-skill aria-label="关闭">✕</button>
+    </header>
+    <div id="skill-body" class="sheet-body"></div>
+  </article>
+</div>
+
+<!-- 技能树 · 进度与备份 -->
+<div id="skill-dialog" class="sheet" hidden>
+  <div class="sheet-mask" data-close-skill-dialog></div>
+  <article class="sheet-card narrow" role="dialog" aria-modal="true">
+    <header class="sheet-head">
+      <div><div class="kicker">技能树</div><h2>进度与备份</h2></div>
+      <button class="icon-btn round" data-close-skill-dialog aria-label="关闭">✕</button>
+    </header>
+    <div id="skill-dialog-body" class="sheet-body"></div>
+  </article>
+</div>
+
+<div id="skill-undo" class="skill-undo" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<noscript><p style="padding:40px;font-family:sans-serif">需要开启 JavaScript 才能使用。</p></noscript>
+<script src="assets/app.js?v=mx6tvx77" defer></script>
+</body>
+</html>

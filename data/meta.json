@@ -1,0 +1,82 @@
+{
+ "name": "中小学知识图谱",
+ "version": "open",
+ "built": "2026-12-03T00:40:22.379Z",
+ "stats": {
+  "topics": 4234,
+  "deps": 6671,
+  "hard": 3586,
+  "soft": 3085,
+  "questions": 17104,
+  "standards": 1039,
+  "subjects": 11
+ },
+ "subjects": [
+  {
+   "id": "math",
+   "name": "数学",
+   "color": "#0f766e",
+   "count": 883
+  },
+  {
+   "id": "chinese",
+   "name": "语文",
+   "color": "#b91c1c",
+   "count": 827
+  },
+  {
+   "id": "english",
+   "name": "英语",
+   "color": "#1d4ed8",
+   "count": 791
+  },
+  {
+   "id": "physics",
+   "name": "物理",
+   "color": "#0369a1",
+   "count": 269
+  },
+  {
+   "id": "chemistry",
+   "name": "化学",
+   "color": "#7c3aed",
+   "count": 147
+  },
+  {
+   "id": "biology",
+   "name": "生物",
+   "color": "#15803d",
+   "count": 201
+  },
+  {
+   "id": "history",
+   "name": "历史",
+   "color": "#a16207",
+   "count": 254
+  },
+  {
+   "id": "geography",
+   "name": "地理",
+   "color": "#0891b2",
+   "count": 178
+  },
+  {
+   "id": "morality",
+   "name": "道德与法治",
+   "color": "#c2410c",
+   "count": 269
+  },
+  {
+   "id": "politics",
+   "name": "思想政治",
+   "color": "#be123c",
+   "count": 153
+  },
+  {
+   "id": "science",
+   "name": "科学",
+   "color": "#4d7c0f",
+   "count": 262
+  }
+ ]
+}
