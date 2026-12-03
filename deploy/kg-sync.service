@@ -1,0 +1,22 @@
+[Unit]
+Description=K12 knowledge graph sync service
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/kg-sync
+ExecStart=/usr/local/bin/node /opt/kg-sync/server.mjs
+Restart=always
+RestartSec=2
+Environment=PORT=4521
+Environment=DATA_DIR=/opt/kg-sync/data
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/kg-sync/data
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

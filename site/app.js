@@ -284,7 +284,7 @@
         <li><b>图谱</b>：查看知识点之间的先修关系，点节点继续展开。</li>
         <li><b>进度</b>：技能树右上角「进度」可以看统计、导出/导入进度码、清空进度。</li>
       </ul>
-      <p>公开版的进度只保存在本机浏览器（localStorage + IndexedDB），不会上传到服务器；换设备可以用「进度」里的进度码迁移。</p>
+      <p>不用注册也能用：进度默认只保存在本机浏览器。需要跨设备时，点右上角「同步」生成一串同步码，在另一台设备输入同一串码即可继续。服务器只保存加密后的进度密文，同步码不会上传。</p>
       <p>代码以 <b>MIT</b> 许可开源；知识点数据来自开源项目
         <a href="https://github.com/xiaoyang111222/cn-math-taxonomy" target="_blank" rel="noopener">cn-math-taxonomy</a>
         （作者 肖杨），按 <b>CC BY-NC 4.0</b> 许可使用，仅限非商业用途并保留署名。</p>
@@ -303,6 +303,7 @@
       state.manifest = await res.json();
       await loadCore();
       applyPublicAbout();
+      syncInit();
       $('#lock').hidden = true;
       $('#loading').hidden = true;
       $('#app').hidden = false;
@@ -1010,6 +1011,21 @@
     remoteDirty: false,
   };
 
+  const SYNC = {
+    code: '',
+    token: '',
+    key: null,
+    ready: false,
+    pulling: false,
+    busy: false,
+    status: 'off',
+    timer: 0,
+    last: '',
+  };
+  const SYNC_CODE_KEY = 'kg.public.sync.v1';
+  const SYNC_LAST_KEY = 'kg.public.sync.last.v1';
+  const SYNC_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
   function skillChapterName(c) {
     return String(c || '')
       .replace(SKILL_PREFIX, '')
@@ -1247,6 +1263,244 @@
     };
   }
 
+  /* ---------------- 公开版：免注册同步码 ---------------- */
+  function syncNormalize(raw) {
+    let s = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (s.startsWith('KG') && s.length === 22) s = s.slice(2);
+    if (s.length !== 20) throw new Error('同步码应为 20 位字母/数字');
+    for (const ch of s) {
+      if (!SYNC_ALPHABET.includes(ch)) throw new Error('同步码里有不认识的字符');
+    }
+    return s;
+  }
+
+  function syncDisplay(code) {
+    const parts = [];
+    for (let i = 0; i < code.length; i += 4) parts.push(code.slice(i, i + 4));
+    return 'KG-' + parts.join('-');
+  }
+
+  function syncNewCode() {
+    const bytes = crypto.getRandomValues(new Uint8Array(20));
+    let code = '';
+    for (const b of bytes) code += SYNC_ALPHABET[b % SYNC_ALPHABET.length];
+    return code;
+  }
+
+  async function syncDerive(code) {
+    const norm = syncNormalize(code);
+    const enc = new TextEncoder();
+    const [idHash, keyHash] = await Promise.all([
+      crypto.subtle.digest('SHA-256', enc.encode('kg-sync-id-v1:' + norm)),
+      crypto.subtle.digest('SHA-256', enc.encode('kg-sync-key-v1:' + norm)),
+    ]);
+    SYNC.code = norm;
+    SYNC.token = u8ToB64u(new Uint8Array(idHash));
+    SYNC.key = await crypto.subtle.importKey(
+      'raw', keyHash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt'],
+    );
+  }
+
+  async function syncEncrypt(data) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const plain = new TextEncoder().encode(JSON.stringify(data));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, SYNC.key, plain);
+    return {
+      v: 1,
+      iv: u8ToB64u(iv),
+      ct: u8ToB64u(new Uint8Array(ct)),
+      updatedAt: data.updatedAt || new Date().toISOString(),
+    };
+  }
+
+  async function syncDecrypt(blob) {
+    if (!blob || typeof blob.iv !== 'string' || typeof blob.ct !== 'string') {
+      throw new Error('同步数据格式不对');
+    }
+    const plain = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: b64ToU8(blob.iv) }, SYNC.key, b64ToU8(blob.ct),
+    );
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+
+  function syncStatusText() {
+    if (!SYNC.code) return '仅保存在本机';
+    if (SYNC.status === 'synced') {
+      const last = SYNC.last ? new Date(SYNC.last).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : '';
+      return `已同步${last ? ' · ' + last : ''}`;
+    }
+    if (SYNC.status === 'syncing') return '正在同步…';
+    if (SYNC.status === 'error') return '同步服务器未连接，进度仍在本地';
+    return '同步码已设置';
+  }
+
+  function syncPaint() {
+    const btn = $('#btn-sync');
+    if (btn) {
+      btn.classList.toggle('is-on', Boolean(SYNC.code));
+      btn.title = SYNC.code ? syncStatusText() : '生成或输入同步码';
+      btn.setAttribute('aria-label', btn.title);
+    }
+    const el = $('#skill-sync');
+    if (el) {
+      const label = skillSyncLabel();
+      el.className = 'lv-sync ' + label.cls;
+      const text = el.querySelector('span');
+      if (text) text.textContent = label.text;
+    }
+    if (!$('#sync').hidden) syncRenderModal();
+  }
+
+  function syncSetStatus(status) {
+    SYNC.status = status;
+    syncPaint();
+  }
+
+  function syncOpenModal() {
+    $('#sync').hidden = false;
+    document.body.style.overflow = 'hidden';
+    syncRenderModal();
+  }
+
+  function syncRenderModal() {
+    const body = $('#sync-body');
+    if (!body) return;
+    if (!SYNC.code) {
+      body.innerHTML = `
+        <p>不用注册。生成一串同步码，在另一台设备输入同一串码，就能继续同一份进度。</p>
+        <div class="sync-warning">同步码就是钥匙，请自己保存好。丢失后服务器上的进度无法找回。</div>
+        <button class="btn primary block" data-sync-generate>生成同步码</button>
+        <div class="sync-or"><span>或</span></div>
+        <label class="sync-field"><span>已有同步码</span>
+          <input id="sync-code-input" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="KG-XXXX-XXXX-XXXX-XXXX-XXXX">
+        </label>
+        <button class="btn block" data-sync-use>使用这个码</button>
+        <p class="sync-error" id="sync-error"></p>`;
+      return;
+    }
+    body.innerHTML = `
+      <p>这台设备已绑定同步码。换设备时输入同一串码即可继续。</p>
+      <div class="sync-code-box"><code>${esc(syncDisplay(SYNC.code))}</code></div>
+      <div class="sync-actions">
+        <button class="btn" data-sync-copy>复制同步码</button>
+        <button class="btn primary" data-sync-now>立即同步</button>
+      </div>
+      <p class="sync-status">${esc(syncStatusText())}</p>
+      <p class="fine">进度在服务器上是加密的，服务器只保存密文；同步码本身不会上传。</p>
+      <button class="btn ghost block" data-sync-forget>停用同步（保留本机进度）</button>`;
+  }
+
+  async function syncAttach(raw, { pull = true } = {}) {
+    const code = syncNormalize(raw);
+    await syncDerive(code);
+    SYNC.ready = true;
+    local.set(SYNC_CODE_KEY, code);
+    syncPaint();
+    if (pull) await syncPull();
+    else await syncPush();
+  }
+
+  async function syncPull() {
+    if (!SYNC.ready || !SYNC.key || SYNC.pulling) return;
+    SYNC.pulling = true;
+    syncSetStatus('syncing');
+    try {
+      const res = await fetch('api/sync/' + SYNC.token, {
+        cache: 'no-store', signal: timeoutSignal(12000),
+      });
+      if (res.status === 404) {
+        if (SKILL.mastered.size || SKILL.free) await syncPush();
+        else syncSetStatus('synced');
+        return;
+      }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const blob = await res.json();
+      const data = await syncDecrypt(blob);
+      const localAt = String(SKILL.savedAt || '');
+      const remoteAt = String(data.updatedAt || '');
+      if (remoteAt > localAt) {
+        skillApplyProgress(data);
+        local.set(SKILL_LS, JSON.stringify(data));
+        idbSet(SKILL_IDB, data);
+        if (!$('#view-skill').hidden) renderSkillView();
+      } else if (localAt > remoteAt) {
+        await syncPush();
+      }
+      SYNC.last = new Date().toISOString();
+      local.set(SYNC_LAST_KEY, SYNC.last);
+      syncSetStatus('synced');
+    } catch {
+      syncSetStatus('error');
+    } finally {
+      SYNC.pulling = false;
+    }
+  }
+
+  async function syncPush() {
+    if (!SYNC.ready || !SYNC.key || SYNC.busy) return false;
+    SYNC.busy = true;
+    syncSetStatus('syncing');
+    try {
+      const data = skillProgressData(false);
+      if (!data.updatedAt) data.updatedAt = new Date().toISOString();
+      const blob = await syncEncrypt(data);
+      const res = await fetch('api/sync/' + SYNC.token, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(blob),
+        cache: 'no-store',
+        signal: timeoutSignal(12000),
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      SYNC.last = new Date().toISOString();
+      local.set(SYNC_LAST_KEY, SYNC.last);
+      syncSetStatus('synced');
+      return true;
+    } catch {
+      syncSetStatus('error');
+      return false;
+    } finally {
+      SYNC.busy = false;
+    }
+  }
+
+  function syncPushSoon() {
+    if (!PUBLIC || !SYNC.ready || !SYNC.code || SYNC.pulling) return;
+    clearTimeout(SYNC.timer);
+    SYNC.timer = setTimeout(() => {
+      if (SYNC.busy) { syncPushSoon(); return; }
+      syncPush();
+    }, 800);
+  }
+
+  async function syncInit() {
+    if (!PUBLIC) return;
+    SYNC.last = local.get(SYNC_LAST_KEY) || '';
+    const saved = local.get(SYNC_CODE_KEY);
+    if (saved) {
+      try {
+        await syncDerive(saved);
+        SYNC.ready = true;
+        syncPaint();
+        syncPull();
+        return;
+      } catch {
+        local.del(SYNC_CODE_KEY);
+      }
+    }
+    syncPaint();
+  }
+
+  async function syncCopyCode() {
+    const text = syncDisplay(SYNC.code);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('同步码已复制');
+    } catch {
+      window.prompt('复制这串同步码：', text);
+    }
+  }
+
   function skillApiUrl() {
     return 'api/progress/' + encodeURIComponent(state.skillToken);
   }
@@ -1272,6 +1526,13 @@
   }
 
   function skillSyncLabel() {
+    if (PUBLIC) {
+      if (!SYNC.code) return { cls: 'local', text: '仅本机' };
+      if (SYNC.status === 'synced') return { cls: 'synced', text: '已同步到同步码' };
+      if (SYNC.status === 'syncing') return { cls: 'syncing', text: '同步中…' };
+      if (SYNC.status === 'error') return { cls: 'local', text: '同步码 · 离线' };
+      return { cls: 'local', text: '同步码已设置' };
+    }
     if (!state.skillToken) return { cls: 'local', text: '仅本机' };
     if (SKILL.sync === 'synced') return { cls: 'synced', text: '云端已同步' };
     if (SKILL.sync === 'syncing') return { cls: 'syncing', text: '同步中…' };
@@ -1371,6 +1632,7 @@
     if (!ok) SKILL.storageOK = false;
     idbSet(SKILL_IDB, data);
     if (sync) skillRemotePushSoon();
+    if (PUBLIC && sync) syncPushSoon();
     skillUpdateSaveNote();
   }
   function skillSaveSoon() {
@@ -2228,6 +2490,59 @@
   document.addEventListener('click', (e) => {
     const t = e.target;
 
+    if (t.closest('#btn-sync')) { syncOpenModal(); return; }
+    if (t.closest('[data-close-sync]')) {
+      $('#sync').hidden = true;
+      document.body.style.overflow = '';
+      return;
+    }
+    const syncGenerate = t.closest('[data-sync-generate]');
+    if (syncGenerate) {
+      syncGenerate.disabled = true;
+      syncAttach(syncNewCode(), { pull: false }).then(() => {
+        syncRenderModal();
+        toast('同步码已生成，请保存好');
+      }).catch((err) => {
+        syncGenerate.disabled = false;
+        const errEl = $('#sync-error');
+        if (errEl) errEl.textContent = err.message || '生成失败';
+      });
+      return;
+    }
+    const syncUse = t.closest('[data-sync-use]');
+    if (syncUse) {
+      const input = $('#sync-code-input');
+      const errEl = $('#sync-error');
+      syncUse.disabled = true;
+      syncAttach(input ? input.value : '', { pull: true }).then(() => {
+        syncRenderModal();
+        toast('已接入这个同步码');
+      }).catch((err) => {
+        syncUse.disabled = false;
+        if (errEl) errEl.textContent = err.message || '这个同步码不对';
+      });
+      return;
+    }
+    if (t.closest('[data-sync-copy]')) { syncCopyCode(); return; }
+    if (t.closest('[data-sync-now]')) {
+      syncPush().then((ok) => toast(ok ? '已同步' : '同步服务器未连接', ok ? '' : 'warn'));
+      return;
+    }
+    if (t.closest('[data-sync-forget]')) {
+      local.del(SYNC_CODE_KEY);
+      local.del(SYNC_LAST_KEY);
+      SYNC.code = '';
+      SYNC.token = '';
+      SYNC.key = null;
+      SYNC.ready = false;
+      SYNC.status = 'off';
+      SYNC.last = '';
+      syncPaint();
+      syncRenderModal();
+      toast('已停用同步，本机进度保留');
+      return;
+    }
+
     const closeSkill = t.closest('[data-close-skill]');
     if (closeSkill) { skillCloseNode(); return; }
     const closeSkillDialog = t.closest('[data-close-skill-dialog]');
@@ -2490,6 +2805,7 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (!$('#sync').hidden) { $('#sync').hidden = true; document.body.style.overflow = ''; return; }
       if (!$('#about').hidden) { $('#about').hidden = true; return; }
       if (!$('#skill-dialog').hidden) {
         $('#skill-dialog').hidden = true;

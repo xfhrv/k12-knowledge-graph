@@ -10,3 +10,10 @@ edge-test/
 
 *.tar.gz
 
+
+kg-sync-test-data/
+sync-data/
+
+
+edge-*/
+
