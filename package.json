@@ -1,0 +1,22 @@
+{
+  "name": "k12-knowledge-graph",
+  "version": "1.0.0",
+  "private": false,
+  "type": "module",
+  "description": "K12 knowledge graph with skill tree, prerequisites and question bank. Static, zero dependencies.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build-public.mjs",
+    "preview": "node build-public.mjs && node serve-public.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "education",
+    "knowledge-graph",
+    "skill-tree",
+    "k12",
+    "china-curriculum"
+  ]
+}

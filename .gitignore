@@ -1,0 +1,12 @@
+node_modules/
+public/
+dist/
+private.json
+link.txt
+*.log
+.DS_Store
+Thumbs.db
+edge-test/
+
+*.tar.gz
+
