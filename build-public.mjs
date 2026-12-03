@@ -212,6 +212,8 @@ for (const [from, to] of [
 if (fs.existsSync(path.join(SITE, 'icons'))) {
   fs.cpSync(path.join(SITE, 'icons'), path.join(PUBLIC, 'icons'), { recursive: true });
 }
+// 公开站允许搜索引擎收录（私有站保持 noindex）
+fs.writeFileSync(path.join(PUBLIC, 'robots.txt'), 'User-agent: *\nAllow: /\n');
 
 console.log('\n完成：public/');
 console.log('本地预览：node serve-public.mjs');
